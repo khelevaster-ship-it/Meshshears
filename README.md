@@ -1,6 +1,17 @@
-# MeshShears
+<p align="center"><img src="docs/img/hero.svg" width="800" alt="MeshShears. Cut a 3D model into pieces by painting on it."></p>
 
-Cut a 3D model into separate pieces by painting on it.
+<p align="center">A browser tool for splitting a fused 3D model (body, clothes and props all one mesh) into separate pieces.<br>Paint each part a colour and export one file per part.</p>
+
+<p align="center"><img src="https://img.shields.io/badge/runs%20in-your%20browser-f0883e" alt="Runs in your browser"> <img src="https://img.shields.io/badge/uploads-none-8b949e" alt="Your model is never uploaded"> <img src="https://img.shields.io/badge/works-offline-8b949e" alt="Works offline"> <img src="https://img.shields.io/badge/licence-MIT-8b949e" alt="MIT licence"></p>
+
+<p align="center"><a href="https://khelevaster-ship-it.github.io/Meshshears/">Try it</a> · <a href="#what-it-does">What it does</a> · <a href="#pin-notes-for-your-ai-helper">Pin notes</a> · <a href="#a-few-things-to-know">Limits</a> · <a href="https://github.com/khelevaster-ship-it/meshtailor">MeshTailor</a></p>
+
+> [!NOTE]
+> **AI-made.** Built by the developer with AI help (Claude, by Anthropic).
+
+**Part of a pair.** MeshShears cuts the pieces; [MeshTailor](https://github.com/khelevaster-ship-it/meshtailor) puts
+them back on a body: pick a garment up, drape it with real cloth, pin it, tighten it and export the dressed model.
+Open a MeshShears export there as it is.
 
 <!-- a short screen recording goes here: ![Painting a tunic and boots, then exporting them](docs/demo.gif) -->
 
@@ -30,6 +41,22 @@ the photos.
 
 And a clone brush, for when part of a texture looks wrong: Alt-click a good area, paint over the bad one, and it
 copies the look across, colours and all.
+
+**Keep joined:** pieces that touch, like a bag and its strap, are listed in the Keep joined card. Tick a pair and the
+export carries the points they share (in each piece's file and in a `.joins.json`), so they arrive in
+[MeshTailor](https://github.com/khelevaster-ship-it/meshtailor) already joined where they meet. Parts of one label that
+don't touch (two boots) are exported as separate pieces.
+
+## Pin notes for your AI helper
+
+For the small fixes you would rather hand to an AI coding helper. Switch on **Pin a note** (in the Pin notes card),
+click the model where something is wrong, and write what it is. Each click drops the next numbered pin; add as many as
+you like. **Hand off to agent** saves a zip with `notes_for_agent.md` (each pin's number, note, label, face number and
+point in the model's own units), `notes.json` (the same, as data) and `view.png` (the view with the pins drawn on).
+**Copy notes** puts the text on the clipboard. Pins are kept with your paint and in the paint file.
+
+Pin notes change none of the controls: no new keys, and only a plain click (or a one-finger tap) while Pin a note is
+on drops a pin. Right drag, the wheel, two fingers and every key work as always. MeshTailor has the same pins.
 
 ## Getting around
 
@@ -75,6 +102,9 @@ copies the look across, colours and all.
 - `index.html` is the whole tool.
 - `vendor/` holds three.js and its loaders.
 - `finder/` holds the piece finder: `finder_core.js` and the outline model it runs (`model/`).
+- `pin_notes.js` is the pin notes (the same file as in MeshTailor).
+- `test/pin_checks.js` checks the pin notes and that every control still works with them on (`node test/pin_checks.js`,
+  needs Playwright with Chromium); each check is proven by breaking its feature (`BREAK=<name>`).
 
 ## Good for
 

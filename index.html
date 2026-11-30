@@ -113,7 +113,10 @@ svg { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; s
 #panel { background: var(--panel); overflow-y: auto; overflow-x: hidden; min-width: 0;
   padding-block: 12px 24px; padding-left: max(12px, env(safe-area-inset-left, 0px)); padding-right: max(12px, env(safe-area-inset-right, 0px));
   display: flex; flex-direction: column; gap: 10px; }
+.sister { font-size: 12px; color: var(--muted); text-decoration: none; padding: 2px 9px; border: 1px solid var(--line); border-radius: 999px; white-space: nowrap; }
+.sister:hover { color: var(--fg); border-color: var(--accent); }
 @media (max-width: 760px) {
+  .sister { display: none; }
   #app { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 52% minmax(0, 1fr); }
   #sidebarResize { display: none; }
   #panel { border-top: 1px solid var(--line); }
@@ -195,6 +198,7 @@ input[type="range"] { width: 100%; accent-color: var(--accent); }
 <div id="app">
   <header id="bar">
     <div class="brand"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3l6 9-6 9M13 6h7M13 12h7M13 18h7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>MeshShears</span></div>
+    <a class="sister" href="https://github.com/khelevaster-ship-it/meshtailor" target="_blank" rel="noopener" title="Next step: fit the cut pieces back onto a body with MeshTailor">Fit them: MeshTailor ↗</a>
     <div class="figpick">
       <select id="figure" aria-label="Model"></select>
       <button id="openModel" class="ghost" title="Open a model from your computer (.glb, .gltf, .obj, .fbx, .stl, .ply). You can also drop it on the view."><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3M7 8l5-5 5 5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg><span>Open model</span></button>
@@ -338,6 +342,19 @@ input[type="range"] { width: 100%; accent-color: var(--accent); }
       </section>
     </div>
 
+    <div class="sidebar-section" data-sidebar-section="pins" data-sidebar-label="Pin notes">
+      <details class="card" id="pinNotes" open></details>
+    </div>
+
+    <div class="sidebar-section" data-sidebar-section="joins" data-sidebar-label="Keep joined">
+      <details class="card" id="joinOpts">
+        <summary>Keep joined</summary>
+        <div class="sub">Pieces that touch, like a bag and its strap. Tick a pair and they arrive in <a href="https://github.com/khelevaster-ship-it/meshtailor" target="_blank" rel="noopener">MeshTailor</a> already joined where they meet.</div>
+        <div id="joinList" class="labels"></div>
+        <div class="row"><button id="joinLook" class="ghost wide" title="Looks again for pieces that touch">Look again</button></div>
+      </details>
+    </div>
+
     <div class="sidebar-section" data-sidebar-section="display" data-sidebar-label="Display">
       <details class="card" id="displayOpts">
         <summary>Display</summary>
@@ -375,6 +392,7 @@ input[type="range"] { width: 100%; accent-color: var(--accent); }
 <script src="vendor/DRACOLoader.js"></script>
 <script src="finder/finder_core.js"></script>
 <script src="finder/model/model_info.js"></script>
+<script src="pin_notes.js"></script>
 
 <script>
 "use strict";
@@ -594,7 +612,75 @@ const CutCore = (() => {
     const tGlobal = 30 - 0.25 * sens;
     return { tLocal: tGlobal * 0.6, tGlobal, cosFold: Math.cos((100 - 0.6 * sens) * Math.PI / 180) };
   }
-  return { PART_CHARS, bytesToB64, b64ToBytes, splitParts, joinParts, buildAdjacency, floodFill, edgeFill, rgbToLab, edgeLimits, fillHoles, smoothEdges, isKept, keptCount, randomStamp, crc32, zipStore };
+  // Where two kept labels touch: the corners both labels' faces use (same spot within a millionth of the model's size).
+  // keep(label) says whether a label is kept. Returns [{a, b, pts}] with a < b, pts = 3 numbers a point (page space),
+  // each spot once, longest border first.
+  function findJoins(pos, labels, keep) {
+    const n = labels.length; if (!n) return [];
+    let lo = Infinity, hi = -Infinity; for (let i = 0; i < n * 9; i++) { const v = pos[i]; if (v < lo) lo = v; if (v > hi) hi = v; }
+    const q = 1e6 / Math.max(1e-9, hi - lo), at = new Map();
+    for (let f = 0; f < n; f++) {
+      const l = labels[f]; if (!keep(l)) continue;
+      for (let k = 0; k < 3; k++) {
+        const o = f * 9 + k * 3, key = Math.round(pos[o] * q) + "," + Math.round(pos[o + 1] * q) + "," + Math.round(pos[o + 2] * q);
+        let e = at.get(key); if (!e) at.set(key, e = { o, ls: [] }); if (!e.ls.includes(l)) e.ls.push(l);
+      }
+    }
+    const pairs = new Map();
+    for (const e of at.values()) {
+      if (e.ls.length < 2 || findJoins.off) continue;
+      for (let i = 0; i < e.ls.length; i++) for (let j = i + 1; j < e.ls.length; j++) {
+        const a = Math.min(e.ls[i], e.ls[j]), b = Math.max(e.ls[i], e.ls[j]), key = a + "-" + b;
+        let pr = pairs.get(key); if (!pr) pairs.set(key, pr = { a, b, pts: [] }); pr.pts.push(pos[e.o], pos[e.o + 1], pos[e.o + 2]);
+      }
+    }
+    return [...pairs.values()].sort((x, y) => y.pts.length - x.pts.length);
+  }
+  // The faces of one piece, split where they do not touch (corners that meet within a millionth of the model's size
+  // count as touching). A part under minShare of the piece, or under minFaces faces, joins the nearest big part.
+  // Biggest first. pos: 9 numbers a face.
+  function splitIslands(pos, faces, minShare, minFaces) {
+    minShare = minShare === undefined ? 0.03 : minShare; minFaces = minFaces === undefined ? 20 : minFaces;
+    const n = faces.length; if (!n) return [];
+    let lo = Infinity, hi = -Infinity; for (const f of faces) for (let k = 0; k < 9; k++) { const v = pos[f * 9 + k]; if (v < lo) lo = v; if (v > hi) hi = v; }
+    const q = 1e6 / Math.max(1e-9, hi - lo), corner = new Map(), par = new Int32Array(n).map((_, i) => i);
+    const root = i => { while (par[i] !== i) i = par[i] = par[par[i]]; return i; };
+    for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) {
+      const o = faces[i] * 9 + k * 3, key = Math.round(pos[o] * q) + "," + Math.round(pos[o + 1] * q) + "," + Math.round(pos[o + 2] * q);
+      const j = corner.get(key); if (j === undefined) corner.set(key, i); else { const a = root(i), b = root(j); if (a !== b) par[a] = b; }
+    }
+    // parts closer than 2% of the piece's size are one piece (a dress whose top and skirt Meshy made separately, meeting
+    // under the belt); only parts set well apart (two boots) are split
+    if (!splitIslands.noNear) {
+      let mn = [Infinity, Infinity, Infinity], mx = [-Infinity, -Infinity, -Infinity];
+      for (const f of faces) for (let k = 0; k < 9; k++) { const a = k % 3, v = pos[f * 9 + k]; if (v < mn[a]) mn[a] = v; if (v > mx[a]) mx[a] = v; }
+      const gap = 0.02 * Math.hypot(mx[0] - mn[0], mx[1] - mn[1], mx[2] - mn[2]) || 1, K = 4096, cell = new Map();
+      const cx = (o, a) => Math.floor((pos[o + a] - mn[a]) / gap);
+      for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) { const o = faces[i] * 9 + k * 3, key = cx(o, 0) + K * (cx(o, 1) + K * cx(o, 2)); if (!cell.has(key)) cell.set(key, i); }
+      for (const [key, i] of cell) {
+        const x = key % K, y = Math.floor(key / K) % K, z = Math.floor(key / (K * K));
+        for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) for (let dz = -1; dz <= 1; dz++) {
+          const j = cell.get(x + dx + K * (y + dy + K * (z + dz))); if (j === undefined) continue;
+          const a = root(i), b = root(j); if (a !== b) par[a] = b;
+        }
+      }
+    }
+    const by = new Map(); for (let i = 0; i < n; i++) { const r = root(i); let g = by.get(r); if (!g) by.set(r, g = []); g.push(faces[i]); }
+    const all = [...by.values()].sort((a, b) => b.length - a.length);
+    const big = all.filter((g, i) => i === 0 || (g.length >= n * minShare && g.length >= minFaces));
+    const small = all.filter(g => !big.includes(g));
+    if (small.length && big.length) {
+      const cen = g => { let x = 0, y = 0, z = 0; for (const f of g) for (let k = 0; k < 3; k++) { x += pos[f * 9 + k * 3]; y += pos[f * 9 + k * 3 + 1]; z += pos[f * 9 + k * 3 + 2]; } const m = g.length * 3; return [x / m, y / m, z / m]; };
+      const bc = big.map(g => { const fs = g.length > 400 ? g.filter((_, i) => i % Math.ceil(g.length / 400) === 0) : g; return fs.map(f => [0, 1, 2].map(k => (pos[f * 9 + k] + pos[f * 9 + 3 + k] + pos[f * 9 + 6 + k]) / 3)); });
+      for (const g of small) {
+        const c = cen(g); let best = 0, bd = Infinity;
+        bc.forEach((pts, bi) => { for (const p of pts) { const d = (p[0] - c[0]) ** 2 + (p[1] - c[1]) ** 2 + (p[2] - c[2]) ** 2; if (d < bd) { bd = d; best = bi; } } });
+        for (const f of g) big[best].push(f);
+      }
+    }
+    return big;
+  }
+  return { findJoins, splitIslands, PART_CHARS, bytesToB64, b64ToBytes, splitParts, joinParts, buildAdjacency, floodFill, edgeFill, rgbToLab, edgeLimits, fillHoles, smoothEdges, isKept, keptCount, randomStamp, crc32, zipStore };
 })();
 window.CutCore = CutCore;
 
@@ -817,6 +903,12 @@ const ModelIO = (() => {
     return build(root, vFlip, main.name.replace(/\.[^.]+$/, ""));
   }
 
+  // Keep joined points, page space to the model's own (as the pieces are moved), at most 3,000 a pair, to 0.01 mm
+  function joinPoints(pts, scale, off) {
+    const n = pts.length / 3, step = Math.max(1, Math.ceil(n / 3000)), out = [];
+    for (let i = 0; i < n; i += step) { const x = pts[i * 3] / scale + off[0], y = pts[i * 3 + 1] / scale + off[1], z = pts[i * 3 + 2] / scale + off[2]; out.push(+y.toFixed(5), +z.toFixed(5), +x.toFixed(5)); }
+    return out;
+  }
   // Export: one mesh per kept label, named after it, in the model's own size and up direction, with the texture.
   function exportPieces(opts) {
     const { pos, uv, labels, list, unpainted, isKept, texture, source, name } = opts;
@@ -826,7 +918,15 @@ const ModelIO = (() => {
     const scene = new THREE.Scene(); scene.name = name;
     const mat = new THREE.MeshStandardMaterial({ map: texture || null, side: THREE.DoubleSide, roughness: 0.9, metalness: 0 });
     const names = [];
+    // each label's parts that do not touch (two boots, a bag and its strap) become objects of their own; specks and
+    // loose threads stay with the nearest big part
+    const parts = [];
     for (const [l, faces] of groups) {
+      const ent = list.find(e => e.id === l), base = ent ? ent.name : "Unlabelled";
+      const isl = opts.noSplit ? [faces] : CutCore.splitIslands(pos, faces);
+      isl.forEach((fs, i) => parts.push({ faces: fs, nm: isl.length > 1 ? base + " " + (i + 1) : base }));
+    }
+    for (const { faces, nm } of parts) {
       const p = new Float32Array(faces.length * 9), t = new Float32Array(faces.length * 6);
       faces.forEach((f, i) => {
         for (let k = 0; k < 3; k++) {
@@ -838,16 +938,17 @@ const ModelIO = (() => {
       });
       const g = new THREE.BufferGeometry();
       g.setAttribute("position", new THREE.BufferAttribute(p, 3)); g.setAttribute("uv", new THREE.BufferAttribute(t, 2)); g.computeVertexNormals();
-      const ent = list.find(e => e.id === l); const nm = ent ? ent.name : "Unlabelled";
       const mesh = new THREE.Mesh(g, mat); mesh.name = nm; scene.add(mesh); names.push(nm + " (" + faces.length.toLocaleString("en-US") + ")");
     }
     if (!groups.size) return Promise.reject(new Error("Nothing is kept, so there is nothing to export."));
+    const joins = (opts.joins || []).map(j => ({ a: j.a, b: j.b, pts: joinPoints(j.pts, scale, off) }));
+    if (joins.length) scene.userData.meshshearsJoins = joins;
     return new Promise((res, rej) => {
       try { new THREE.GLTFExporter().parse(scene, out => res({ blob: new Blob([out], { type: "model/gltf-binary" }), names }), { binary: true }); }
       catch (e) { rej(e); }
     });
   }
-  return { open, exportPieces, MODEL_EXT, weld, hashArrays };
+  return { open, exportPieces, joinPoints, MODEL_EXT, weld, hashArrays };
 })();
 
 /* ------------------------------------------------------------------ */
@@ -890,7 +991,7 @@ const ModelIO = (() => {
     nFaces: 0, labels: null, init: null, centroids: null, idx: null, nVerts: 0,
     labelList: [], current: 1, hidden: {}, locked: new Uint8Array(256), counts: new Int32Array(256),
     tool: "brush", sizeCm: 2, through: false, preview: false,
-    undo: [], redo: [], dirty: false, savedAt: null,
+    undo: [], redo: [], dirty: false, savedAt: null, joins: [],
     adj: null, grid: null,
     clothGeo: null, clothMesh: null, pickCloth: null, previewMesh: null, pickPreview: null,
     bodyMesh: null, pickBody: null, ctx: [], textures: {},
@@ -1146,7 +1247,7 @@ const ModelIO = (() => {
     const c = fig.cloth;
     disposeFigure();
     if (cidx.length !== c.nFaces * 3 || cinit.length !== c.nFaces || cuv.length !== c.nFaces * 6) throw new Error("The files for " + fig.name + " do not match their face count.");
-    S.fig = fig; S.figId = fig.id; S.nFaces = c.nFaces; S.nVerts = c.nVerts; S.idx = cidx;
+    S.fig = fig; S.figId = fig.id; S.joins = []; if (pinNotes) pinNotes.set(null); S.nFaces = c.nFaces; S.nVerts = c.nVerts; S.idx = cidx;
     S.init = cinit;
     const cutList = fig.labels.map(l => ({ id: l.id, name: l.name, color: l.color }));
     if (!cutList.some(l => l.id === REMOVE)) cutList.push({ id: REMOVE, name: "Remove", color: "#c92a2a" });
@@ -1772,9 +1873,12 @@ const ModelIO = (() => {
 
   /* ---------- pointer and touch ---------- */
   const pointers = new Map();
-  let drag = null, spaceDown = false;
+  let drag = null, spaceDown = false, pinNotes = null;
   function bufXY(e) { const r = canvas.getBoundingClientRect(); return { x: (e.clientX - r.left) * pick.w / r.width, y: (e.clientY - r.top) * pick.h / r.height, cx: e.clientX - r.left, cy: e.clientY - r.top }; }
   function toolStart(e) {
+    // Pin notes: while "Pin a note" is on, a plain click drops a numbered note pin instead of starting the tool (a
+    // finger drops its pin when it lifts, so a second finger still turns and zooms as always)
+    if (pinNotes && !S.noPinNotes && pinNotes.active()) { drag = e.pointerType === "touch" ? { kind: "pintap", x: e.clientX, y: e.clientY } : pinNotes.tryDrop(e.clientX, e.clientY) && { kind: "none" }; return; }
     if (S.tool === "segment") return;
     ensurePick();
     const p = bufXY(e);
@@ -1840,6 +1944,7 @@ const ModelIO = (() => {
   function pointerEnd(e) {
     pointers.delete(e.pointerId);
     if (!drag) return;
+    if (drag.kind === "pintap") { if (pinNotes && pointers.size === 0) pinNotes.tryDrop(drag.x, drag.y); drag = null; return; }
     if (drag.kind === "two") { if (pointers.size === 0) drag = null; return; }
     if (drag.kind === "paint") endStroke();
     if (drag.kind === "lasso") { $("lasso").hidden = true; lassoApply(drag.pts); }
@@ -2303,7 +2408,7 @@ const ModelIO = (() => {
     try {
       const cut = S.layers.cut, col = S.layers.colour;
       localStorage.setItem(draftKey(), JSON.stringify({ t: Date.now(), marks: CutCore.bytesToB64(cut.labels), labels: cut.list, note: $("note").value,
-        colourMarks: CutCore.bytesToB64(col.labels), swatches: col.list, clones: clonesB64() }));
+        colourMarks: CutCore.bytesToB64(col.labels), swatches: col.list, clones: clonesB64(), pins: pinNotes ? pinNotes.get() : null }));
     } catch (e) { /* storage unavailable: drafts are a convenience only */ }
   }
   function readDraft() { try { const s = localStorage.getItem(draftKey()); return s ? JSON.parse(s) : null; } catch (e) { return null; } }
@@ -2385,7 +2490,7 @@ const ModelIO = (() => {
         try {
           const marks = CutCore.b64ToBytes(d.marks); if (marks.length === S.nFaces) { setMarks(marks, d.labels, d.note); S.dirty = true; }
           if (d.colourMarks) { const cm = CutCore.b64ToBytes(d.colourMarks); if (cm.length === S.nFaces) setMarks(cm, d.swatches || [], undefined, "colour"); }
-          applyClones(d.clones || "");
+          applyClones(d.clones || ""); if (pinNotes && d.pins) pinNotes.set(d.pins);
           updateSaveStatus();
         } catch (e) {}
         btn.hidden = true;
@@ -2513,6 +2618,55 @@ const ModelIO = (() => {
   });
 
   /* ---------- paint files and exports ---------- */
+  // Keep joined: the kept label pairs that touch, with tick boxes; ticked pairs are kept in S.joins as [a, b]
+  function touchingPairs() {
+    if (!S.fig) return [];
+    const P = S.clothGeo.attributes.position.array, cut = S.layers.cut;
+    return CutCore.findJoins(P, cut.labels, l => CutCore.isKept(l, S.fig.unpainted));
+  }
+  const joinTicked = (a, b) => S.joins.some(j => j[0] === a && j[1] === b);
+  function buildJoinsUI() {
+    const box = $("joinList"); box.textContent = "";
+    const pairs = touchingPairs(), list = S.layers.cut.list, nm = id => { const e = list.find(l => l.id === id); return e ? e.name : "Unlabelled"; };
+    if (!pairs.length) { const d = document.createElement("div"); d.className = "sub"; d.textContent = "No kept pieces touch."; box.appendChild(d); return; }
+    for (const pr of pairs) {
+      const row = document.createElement("label"), cb = document.createElement("input"); row.className = "switch joinRow";
+      cb.type = "checkbox"; cb.checked = joinTicked(pr.a, pr.b);
+      cb.addEventListener("change", () => { S.joins = S.joins.filter(j => !(j[0] === pr.a && j[1] === pr.b)); if (cb.checked) S.joins.push([pr.a, pr.b]); S.dirty = true; updateSaveStatus(); scheduleDraft(); });
+      row.appendChild(cb); row.appendChild(document.createTextNode(" " + nm(pr.a) + " + " + nm(pr.b) + " (" + (pr.pts.length / 3) + " points)")); box.appendChild(row);
+    }
+  }
+  $("joinOpts").addEventListener("toggle", () => { if ($("joinOpts").open) buildJoinsUI(); });
+  $("joinLook").addEventListener("click", buildJoinsUI);
+
+  /* ---------- pin notes (pin_notes.js) ---------- */
+  // numbered note pins for an AI helper; they add no keys and change no control (only a plain click while the
+  // "Pin a note" button is on; see toolStart)
+  pinNotes = window.PinNotes && $("pinNotes") ? PinNotes.create({
+    tool: "MeshShears", panel: $("pinNotes"), stage, canvas, camera,
+    pick: (cx, cy) => {
+      if (!S.fig || !S.clothGeo) return null;
+      ensurePick(); const p = bufXY({ clientX: cx, clientY: cy }), f = faceAt(p.x, p.y); if (f < 0 || f >= S.nFaces) return null;
+      const P = S.clothGeo.attributes.position.array, o = f * 9, pt = new THREE.Vector3((P[o] + P[o + 3] + P[o + 6]) / 3, (P[o + 1] + P[o + 4] + P[o + 7]) / 3, (P[o + 2] + P[o + 5] + P[o + 8]) / 3);
+      const L = S.layers.cut, e = L.list.find(l => l.id === L.labels[f]);
+      return { point: pt, info: { face: f, piece: e ? e.name : "Unlabelled" } };
+    },
+    // page space to the model file's own (the same move the export makes)
+    toModel: pt => { const src = S.fig && S.fig.source; return src ? ModelIO.joinPoints([pt.x, pt.y, pt.z], src.scale, src.offset) : [pt.x, pt.y, pt.z]; },
+    lookAt: () => S.orbit.target.toArray().map(v => Math.round(v * 1e4) / 1e4),
+    snapshot: () => { renderer.render(scene, camera); return canvas; },
+    modelName: () => S.fig ? S.fig.name : "",
+    onChange: () => { if (!S.fig) return; S.dirty = true; updateSaveStatus(); scheduleDraft(); }, render: () => requestRender(),
+  }) : null;
+  // hooks for the checks (test/pin_checks.js)
+  window.__meshshears = { S, pinNotes: () => pinNotes, paintData, applyPaintData, setTool: t => setTool(t), buildExportFiles: () => buildExportFiles(),
+    faceAtClient: (cx, cy) => { ensurePick(); const p = bufXY({ clientX: cx, clientY: cy }); return faceAt(p.x, p.y); } };
+  // the ticked pairs' shared points, by label name, for the export (page space; the export moves them to the model's)
+  function exportJoins() {
+    if (!S.joins.length) return [];
+    const list = S.layers.cut.list, nm = id => { const e = list.find(l => l.id === id); return e ? e.name : "Unlabelled"; };
+    return touchingPairs().filter(pr => joinTicked(pr.a, pr.b)).map(pr => ({ a: nm(pr.a), b: nm(pr.b), pts: pr.pts }));
+  }
   function paintData() {
     const cut = S.layers.cut, col = S.layers.colour;
     return {
@@ -2523,6 +2677,10 @@ const ModelIO = (() => {
       // Clone tool: colour mark 16 on a face means its look is copied from another face; these are the
       // [face, source face] pairs, 32-bit little-endian, base64
       clones: clonesB64(),
+      // Keep joined: label pairs [a, b] whose shared border is exported for MeshTailor to join
+      joins: S.joins.map(j => j.slice()),
+      // Pin notes: numbered notes on the model for an AI helper (pin_notes.js)
+      pins: pinNotes ? pinNotes.get() : null,
       note: $("note").value, savedAt: new Date().toISOString(),
     };
   }
@@ -2533,7 +2691,9 @@ const ModelIO = (() => {
     setMarks(marks, d.labels || [], d.note || "");
     if (d.colourMarks) { const cm = CutCore.b64ToBytes(d.colourMarks); if (cm.length === S.nFaces) setMarks(cm, d.swatches || [], undefined, "colour"); }
     applyClones(d.clones || "");
-    useLayer("cut");
+    S.joins = Array.isArray(d.joins) ? d.joins.filter(j => Array.isArray(j) && j.length === 2).map(j => [j[0] | 0, j[1] | 0]) : [];
+    useLayer("cut"); if ($("joinOpts").open) buildJoinsUI();
+    if (pinNotes) pinNotes.set(d.pins || null);
     if (!quiet && d.meshId !== S.fig.cloth.meshId) toast("The paint file's model has the same number of faces but was made from a different file. Check it looks right.", 7000);
   }
   async function openPaintFile(file) {
@@ -2566,7 +2726,8 @@ const ModelIO = (() => {
   async function buildExportFiles() {
     const P = S.clothGeo.attributes.position.array, U = S.clothGeo.attributes.uv ? S.clothGeo.attributes.uv.array : new Float32Array(S.nFaces * 6);
     const common = { pos: P, uv: U, list: S.layers.cut.list, unpainted: S.fig.unpainted, isKept: CutCore.isKept, texture: S.clothTex, source: S.fig.source || null };
-      const all = await ModelIO.exportPieces(Object.assign({ labels: S.layers.cut.labels, name: S.fig.name }, common));
+      const joins = exportJoins();
+      const all = await ModelIO.exportPieces(Object.assign({ labels: S.layers.cut.labels, name: S.fig.name, joins }, common));
       const files = [{ name: safeName(S.fig.name) + "_all_pieces.glb", data: new Uint8Array(await all.blob.arrayBuffer()) }];
       // one file per piece as well
       const kept = new Set(); for (let f = 0; f < S.nFaces; f++) { const l = S.layers.cut.labels[f]; if (CutCore.isKept(l, S.fig.unpainted)) kept.add(l); }
@@ -2577,6 +2738,8 @@ const ModelIO = (() => {
         files.push({ name: safeName(S.fig.name) + "_" + safeName(nm) + ".glb", data: new Uint8Array(await r.blob.arrayBuffer()) });
       }
       files.push({ name: safeName(S.fig.name) + ".paint.json", data: new TextEncoder().encode(JSON.stringify(paintData())) });
+      if (joins.length) { const sc = S.fig.source ? S.fig.source.scale : 1, of = S.fig.source ? S.fig.source.offset : [0, 0, 0];
+        files.push({ name: safeName(S.fig.name) + ".joins.json", data: new TextEncoder().encode(JSON.stringify({ format: "meshshears-joins", version: 1, joins: joins.map(j => ({ a: j.a, b: j.b, pts: ModelIO.joinPoints(j.pts, sc, of) })) })) }); }
       return { files, names: all.names };
   }
   async function exportPieces() {
