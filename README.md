@@ -110,6 +110,7 @@ on drops a pin. Right drag, the wheel, two fingers and every key work as always.
 - `pin_notes.js` is the pin notes (the same file as in MeshTailor).
 - `data/TOBB/` is the test model (File → Load the test model): Tobb, a villager from our game, already painted into his pieces. It opens on the website or with `start.py`; a page opened straight from disk can't read its files.
 - `test/label_checks.js` checks the label name suggestions (`node test/label_checks.js`, 3 checks; breaks `labelsuggest`, `labelfocus`).
+- `test/phone_guide_checks.js` checks How it works on a phone: it fits, scrolls and closes (`node test/phone_guide_checks.js`, 3 checks; breaks `guidescroll`, `guideclose`).
 - `test/test_model_checks.js` checks the test model: "Load the test model" opens Tobb painted into his pieces (`node test/test_model_checks.js`, 3 checks; breaks `testbutton`, `testpaint`).
 - `test/pin_checks.js` checks the pin notes and that every control still works with them on (`node test/pin_checks.js`,
   needs Playwright with Chromium); each check is proven by breaking its feature (`BREAK=<name>`).

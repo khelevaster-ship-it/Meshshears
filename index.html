@@ -98,7 +98,9 @@ svg { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; s
 .emptycard p { margin: 0; color: var(--muted); line-height: 1.45; }
 #dropzone { position: absolute; inset: 10px; border: 3px dashed var(--accent); border-radius: 16px; background: color-mix(in srgb, var(--accent) 12%, transparent); display: grid; place-items: center; z-index: 10; pointer-events: none; }
 #dropzone div { background: var(--accent); color: var(--accent-fg); padding: 10px 18px; border-radius: 999px; font-weight: 600; }
-#guide { position: absolute; right: 16px; top: 16px; width: min(360px, calc(100% - 32px)); background: var(--card); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 12px 32px rgba(16,24,40,.22); padding: 16px 18px; z-index: 8; }
+/* (on a phone the box is taller than the view: it scrolls inside itself, with its close button always in reach) */
+#guide { position: absolute; right: 16px; top: 16px; width: min(360px, calc(100% - 32px)); max-height: calc(100% - 32px); overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; background: var(--card); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 12px 32px rgba(16,24,40,.22); padding: 16px 18px; z-index: 8; box-sizing: border-box; }
+#guideX { position: sticky; top: 0; float: right; margin: -6px -8px 0 8px; width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--line); background: var(--card); color: var(--fg); font-size: 18px; line-height: 1; cursor: pointer; z-index: 1; }
 #guide h2 { font-size: 15px; text-transform: none; letter-spacing: 0; color: var(--fg); }
 #guide ol { margin: 10px 0 14px; padding-left: 20px; display: flex; flex-direction: column; gap: 8px; line-height: 1.45; }
 
@@ -251,6 +253,7 @@ input[type="range"] { width: 100%; accent-color: var(--accent); }
     </div>
     <div id="dropzone" hidden><div>Drop to open</div></div>
     <div id="guide" role="dialog" aria-labelledby="guideTitle" hidden>
+      <button id="guideX" aria-label="Close" title="Close">✕</button>
       <h2 id="guideTitle">How it works</h2>
       <ol>
         <li><b>Pick a label</b> on the right, one for each piece you want to keep (shirt, belt, boots…). <b>Remove</b> marks what goes.</li>
@@ -2895,6 +2898,7 @@ const ModelIO = (() => {
   function showGuide() { $("guide").hidden = false; }
   $("showGuide").addEventListener("click", () => { closeMenu(); showGuide(); });
   $("guideOk").addEventListener("click", () => { $("guide").hidden = true; try { localStorage.setItem("cutpage:guide", "1"); } catch (e) {} });
+  $("guideX").addEventListener("click", () => $("guideOk").click());
   function maybeGuide() { let seen = false; try { seen = localStorage.getItem("cutpage:guide") === "1"; } catch (e) {} if (!seen) showGuide(); }
 
   /* ---------- saving your own models in this browser ---------- */
