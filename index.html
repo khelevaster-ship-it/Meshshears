@@ -210,6 +210,8 @@ input[type="range"] { width: 100%; accent-color: var(--accent); }
       <div class="menuwrap">
         <button id="fileMenuBtn" class="ghost" aria-haspopup="true" aria-expanded="false">File<svg viewBox="0 0 24 24" aria-hidden="true" class="caret"><path d="M6 9l6 6 6-6"/></svg></button>
         <div id="fileMenu" class="menu" role="menu" hidden>
+          <button id="loadTestModel" role="menuitem" title="Tobb, a Meshy model from our game, already painted into its pieces">Load the test model</button>
+          <hr>
           <button id="savePaintFile" role="menuitem">Save paint to a file…</button>
           <button id="openPaintFile" role="menuitem">Open a paint file…</button>
           <button id="exportPieces" role="menuitem">Export kept pieces (.glb)…</button>
@@ -243,6 +245,7 @@ input[type="range"] { width: 100%; accent-color: var(--accent); }
         <h1>Drop a model here</h1>
         <p>A .glb, .gltf, .obj, .fbx, .stl or .ply file. If its textures are separate files, drop them in together.</p>
         <button id="emptyOpen" class="primary">Choose a file</button>
+        <p class="sub">No model to hand? <button id="emptyTest" class="ghost" title="Tobb, a Meshy model from our game, already painted into its pieces">Load the test model</button></p>
         <p class="sub">Your model stays on your computer. Nothing is uploaded.</p>
       </div>
     </div>
@@ -2277,6 +2280,19 @@ const ModelIO = (() => {
     if (S.tool === "eraser" || S.tool === "turn") setTool("brush");
     document.querySelectorAll(".lab").forEach(r => r.classList.toggle("current", +r.dataset.id === id));
   }
+  // the names MeshTailor knows (its fit core's garment patterns and accessory kinds; keep the two lists the same): a label
+  // typed here names the piece's file, and MeshTailor fits a labelled piece with no questions (anything else it asks about).
+  // Each label name box suggests these as you type and opens a scrollable list (break labelsuggest: a plain text box)
+  const KNOWN_LABELS = [
+    ["Tunic", "garment"], ["Shirt", "garment"], ["Dress", "garment"], ["Robe", "garment"], ["Gown", "garment"], ["Smock", "garment"], ["Tabard", "garment"], ["Blouse", "garment"], ["Toga", "garment, one shoulder"],
+    ["Pants", "garment, no pattern yet"], ["Trousers", "garment, no pattern yet"], ["Skirt", "garment, no pattern yet"],
+    ["Belt", "belt"], ["Sash", "belt"], ["Girdle", "belt"],
+    ["Footwear", "boots, shoes"], ["Boots", "boots, shoes"], ["Shoes", "boots, shoes"], ["Sandals", "boots, shoes"], ["Leg wraps", "boots, shoes"],
+    ["Strap", "strap"], ["Baldric", "strap"], ["Pelt", "pelt, cape"], ["Cape", "pelt, cape"], ["Mantle", "pelt, cape"], ["Cloak", "pelt, cape"],
+    ["Knife", "rigid gear"], ["Sheath", "rigid gear"], ["Pouch", "rigid gear"], ["Bag", "rigid gear"], ["Buckle", "rigid gear"], ["Beads", "rigid gear"],
+  ];
+  { const dl = document.createElement("datalist"); dl.id = "labelNames";
+    for (const [v, k] of KNOWN_LABELS) { const o = document.createElement("option"); o.value = v; o.label = k; dl.appendChild(o); } document.body.appendChild(dl); }
   function buildLabelsUI() {
     const box = $("labels"); box.textContent = "";
     const isCut = S.layer === "cut";
@@ -2300,6 +2316,8 @@ const ModelIO = (() => {
       const name = document.createElement("input"); name.className = "name"; name.value = l.name; name.id = "lab-name-" + l.id; name.setAttribute("aria-label", "Label name");
       if (l.id === 0 || l.id === REMOVE) { name.readOnly = true; name.tabIndex = -1; }
       else name.addEventListener("change", () => { l.name = name.value.trim() || l.name; name.value = l.name; S.dirty = true; updateSaveStatus(); scheduleDraft(); });
+      if (l.id !== 0 && l.id !== REMOVE && isCut && !S.noLabelSuggest) { name.setAttribute("list", "labelNames"); name.placeholder = "Type or pick: Tunic, Belt, Boots…"; name.autocomplete = "off";
+        name.addEventListener("focus", () => { if (/^Piece \d+$/.test(name.value)) name.select(); }); }
       const count = document.createElement("span"); count.className = "count"; count.dataset.count = l.id;
       if (!isCut) {
         row.append(dot, name, count, document.createElement("span"));
@@ -2605,6 +2623,21 @@ const ModelIO = (() => {
     for (const id of ["modelInput", "paintInput", "piecesInput"]) $(id).removeAttribute("accept");
   $("openModel").addEventListener("click", () => $("modelInput").click());
   $("emptyOpen").addEventListener("click", () => $("modelInput").click());
+  // the test model: Tobb, a Meshy model from our game, painted into tunic, pelt, strap, belt, knife and boots (data/TOBB,
+  // the same files as a listed figure); it opens with that paint, ready to cut or to change
+  const TEST_MODEL = { id: "TOBB", folder: "TOBB", name: "Tobb, hunter (test model)", test: true };
+  async function loadTestModel() {
+    const sel = $("figure");
+    if (!S.figures.some(f => f.id === TEST_MODEL.id)) {
+      S.figures.push(TEST_MODEL);
+      const grp = document.createElement("optgroup"); grp.label = "Test model"; grp.dataset.group = "test";
+      const o = document.createElement("option"); o.value = TEST_MODEL.id; o.textContent = TEST_MODEL.name; grp.appendChild(o); sel.insertBefore(grp, sel.firstChild);
+    }
+    sel.value = TEST_MODEL.id; sel.hidden = false; $("empty").hidden = true;
+    await start(S.figures.find(f => f.id === TEST_MODEL.id));
+  }
+  $("emptyTest").addEventListener("click", loadTestModel);
+  $("loadTestModel").addEventListener("click", () => { closeMenu(); loadTestModel(); });
   $("modelInput").addEventListener("change", e => { const f = e.target.files; if (f && f.length) openModelFiles(f); e.target.value = ""; });
   // drag and drop anywhere on the page
   let dragDepth = 0;

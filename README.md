@@ -33,6 +33,11 @@ You open a model (`.glb`, `.gltf`, `.obj`, `.fbx`, `.stl` or `.ply`) and paint o
 piece. Fill follows colour edges and folds, so a shirt usually takes a click or two. When you're done, export gives you
 a zip with each piece as its own `.glb`, still at the right size, the right way up, with its texture.
 
+**Label names:** each label's name box suggests names as you type, with a list you can scroll: Tunic, Shirt, Dress,
+Toga, Belt, Footwear, Strap, Pelt, Knife, Pouch and the rest. These are the names
+[MeshTailor](https://github.com/khelevaster-ship-it/meshtailor) knows. A piece labelled with one is fitted there with no
+questions. Any other name still works, and MeshTailor asks what that piece is.
+
 There's also a piece finder. It takes photos of your model from 40 angles, works out where the outlines are, and
 splits the model into pieces for you, so Fill can grab a whole sleeve or boot in one click. It runs in the background
 while you keep painting, and the first pieces show up about a quarter of the way in. Afterwards a slider makes the
@@ -103,6 +108,9 @@ on drops a pin. Right drag, the wheel, two fingers and every key work as always.
 - `vendor/` holds three.js and its loaders.
 - `finder/` holds the piece finder: `finder_core.js` and the outline model it runs (`model/`).
 - `pin_notes.js` is the pin notes (the same file as in MeshTailor).
+- `data/TOBB/` is the test model (File → Load the test model): Tobb, a villager from our game, already painted into his pieces. It opens on the website or with `start.py`; a page opened straight from disk can't read its files.
+- `test/label_checks.js` checks the label name suggestions (`node test/label_checks.js`, 3 checks; breaks `labelsuggest`, `labelfocus`).
+- `test/test_model_checks.js` checks the test model: "Load the test model" opens Tobb painted into his pieces (`node test/test_model_checks.js`, 3 checks; breaks `testbutton`, `testpaint`).
 - `test/pin_checks.js` checks the pin notes and that every control still works with them on (`node test/pin_checks.js`,
   needs Playwright with Chromium); each check is proven by breaking its feature (`BREAK=<name>`).
 
@@ -122,3 +130,5 @@ MeshShears is AI-made (built by the developer with AI help).
 MeshShears is MIT licensed (see `LICENSE`). It's built on three.js, uses Meta's SAM 2.1 model for the piece finder
 (Apache 2.0) run by Microsoft's ONNX Runtime Web (MIT), and Google's Draco decoder (Apache 2.0). Full details are in
 `THIRD_PARTY.md`.
+
+The test model in `data/TOBB/` is Tobb, a character from our game, generated with Meshy (meshy.ai) by the developer and painted into pieces by hand; it's there for trying MeshShears and MeshTailor.
