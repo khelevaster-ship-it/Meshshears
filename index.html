@@ -2277,6 +2277,19 @@ const ModelIO = (() => {
     if (S.tool === "eraser" || S.tool === "turn") setTool("brush");
     document.querySelectorAll(".lab").forEach(r => r.classList.toggle("current", +r.dataset.id === id));
   }
+  // the names MeshTailor knows (its fit core's garment patterns and accessory kinds; keep the two lists the same): a label
+  // typed here names the piece's file, and MeshTailor fits a labelled piece with no questions (anything else it asks about).
+  // Each label name box suggests these as you type and opens a scrollable list (break labelsuggest: a plain text box)
+  const KNOWN_LABELS = [
+    ["Tunic", "garment"], ["Shirt", "garment"], ["Dress", "garment"], ["Robe", "garment"], ["Gown", "garment"], ["Smock", "garment"], ["Tabard", "garment"], ["Blouse", "garment"], ["Toga", "garment, one shoulder"],
+    ["Pants", "garment, no pattern yet"], ["Trousers", "garment, no pattern yet"], ["Skirt", "garment, no pattern yet"],
+    ["Belt", "belt"], ["Sash", "belt"], ["Girdle", "belt"],
+    ["Footwear", "boots, shoes"], ["Boots", "boots, shoes"], ["Shoes", "boots, shoes"], ["Sandals", "boots, shoes"], ["Leg wraps", "boots, shoes"],
+    ["Strap", "strap"], ["Baldric", "strap"], ["Pelt", "pelt, cape"], ["Cape", "pelt, cape"], ["Mantle", "pelt, cape"], ["Cloak", "pelt, cape"],
+    ["Knife", "rigid gear"], ["Sheath", "rigid gear"], ["Pouch", "rigid gear"], ["Bag", "rigid gear"], ["Buckle", "rigid gear"], ["Beads", "rigid gear"],
+  ];
+  { const dl = document.createElement("datalist"); dl.id = "labelNames";
+    for (const [v, k] of KNOWN_LABELS) { const o = document.createElement("option"); o.value = v; o.label = k; dl.appendChild(o); } document.body.appendChild(dl); }
   function buildLabelsUI() {
     const box = $("labels"); box.textContent = "";
     const isCut = S.layer === "cut";
@@ -2300,6 +2313,8 @@ const ModelIO = (() => {
       const name = document.createElement("input"); name.className = "name"; name.value = l.name; name.id = "lab-name-" + l.id; name.setAttribute("aria-label", "Label name");
       if (l.id === 0 || l.id === REMOVE) { name.readOnly = true; name.tabIndex = -1; }
       else name.addEventListener("change", () => { l.name = name.value.trim() || l.name; name.value = l.name; S.dirty = true; updateSaveStatus(); scheduleDraft(); });
+      if (l.id !== 0 && l.id !== REMOVE && isCut && !S.noLabelSuggest) { name.setAttribute("list", "labelNames"); name.placeholder = "Type or pick: Tunic, Belt, Boots…"; name.autocomplete = "off";
+        name.addEventListener("focus", () => { if (/^Piece \d+$/.test(name.value)) name.select(); }); }
       const count = document.createElement("span"); count.className = "count"; count.dataset.count = l.id;
       if (!isCut) {
         row.append(dot, name, count, document.createElement("span"));
