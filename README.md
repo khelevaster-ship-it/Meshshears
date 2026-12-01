@@ -108,7 +108,9 @@ on drops a pin. Right drag, the wheel, two fingers and every key work as always.
 - `vendor/` holds three.js and its loaders.
 - `finder/` holds the piece finder: `finder_core.js` and the outline model it runs (`model/`).
 - `pin_notes.js` is the pin notes (the same file as in MeshTailor).
+- `data/TOBB/` is the test model (File → Load the test model): Tobb, a villager from our game, already painted into his pieces. It opens on the website or with `start.py`; a page opened straight from disk can't read its files.
 - `test/label_checks.js` checks the label name suggestions (`node test/label_checks.js`, 3 checks; breaks `labelsuggest`, `labelfocus`).
+- `test/test_model_checks.js` checks the test model: "Load the test model" opens Tobb painted into his pieces (`node test/test_model_checks.js`, 3 checks; breaks `testbutton`, `testpaint`).
 - `test/pin_checks.js` checks the pin notes and that every control still works with them on (`node test/pin_checks.js`,
   needs Playwright with Chromium); each check is proven by breaking its feature (`BREAK=<name>`).
 
@@ -128,3 +130,5 @@ MeshShears is AI-made (built by the developer with AI help).
 MeshShears is MIT licensed (see `LICENSE`). It's built on three.js, uses Meta's SAM 2.1 model for the piece finder
 (Apache 2.0) run by Microsoft's ONNX Runtime Web (MIT), and Google's Draco decoder (Apache 2.0). Full details are in
 `THIRD_PARTY.md`.
+
+The test model in `data/TOBB/` is Tobb, a character from our game, generated with Meshy (meshy.ai) by the developer and painted into pieces by hand; it's there for trying MeshShears and MeshTailor.

@@ -1,0 +1,69 @@
+{
+ "id": "TOBB",
+ "name": "Tobb, hunter (test model)",
+ "units": "metres",
+ "axes": "+x front, +y figure left, +z up",
+ "uv": "per corner, 3 corners x (u,v) per face, as whole numbers 0..65535 for 0..1; v=0 is the TOP row of the image",
+ "cloth": {
+  "nVerts": 164698,
+  "nFaces": 330000,
+  "pos": "cloth_pos.f32",
+  "idx": "cloth_idx.u32",
+  "uv": "cloth_uv.u16",
+  "texture": "cloth_tex.jpg",
+  "meshId": "baba7e473d66",
+  "init": "cloth_init.u8"
+ },
+ "labels": [
+  {
+   "id": 1,
+   "name": "Tunic",
+   "color": "#e8590c"
+  },
+  {
+   "id": 2,
+   "name": "Shoulder pelt",
+   "color": "#1c7ed6"
+  },
+  {
+   "id": 3,
+   "name": "Strap",
+   "color": "#2f9e44"
+  },
+  {
+   "id": 4,
+   "name": "Belt",
+   "color": "#9c36b5"
+  },
+  {
+   "id": 5,
+   "name": "Knife",
+   "color": "#f08c00"
+  },
+  {
+   "id": 6,
+   "name": "Boots",
+   "color": "#0c8599"
+  },
+  {
+   "id": 7,
+   "name": "underwear",
+   "color": "#b21f53"
+  },
+  {
+   "id": 15,
+   "name": "Remove",
+   "color": "#c92a2a"
+  }
+ ],
+ "unpainted": "remove",
+ "body": {
+  "nVerts": 6,
+  "nFaces": 2,
+  "pos": "body_pos.f32",
+  "idx": "body_idx.u32",
+  "color": "#b98b6e"
+ },
+ "context": [],
+ "note": "A Meshy model of Tobb, a villager from our game, already painted into its pieces, for trying MeshShears and MeshTailor."
+}
