@@ -330,6 +330,7 @@ input[type="range"] { width: 100%; accent-color: var(--accent); }
         <div id="labels" class="labels"></div>
         <div id="unpaintedNote" class="sub"></div>
         <div class="row"><button id="addLabel" class="ghost wide">+ Add a label</button></div>
+        <div class="row" id="fuseRow"><label for="fuseInto" class="grow sub" id="fuseText">Fuse the selected label into</label><select id="fuseInto" aria-label="Label to fuse into"></select><button id="fuse" title="The selected label's cloth becomes part of the chosen label: one piece, joined where they touch. Undo takes it back.">Fuse</button></div>
         <div class="row three"><button id="fillHoles" title="Small unpainted spots surrounded by one label take that label">Fill holes</button><button id="smoothEdges" title="Evens out jagged outlines by one face">Smooth edges</button><button id="clearAll" title="Wipes all paint in this mode (locked labels stay). Undo brings it back.">Clear all</button></div>
       </details>
     </div>
@@ -2282,6 +2283,7 @@ const ModelIO = (() => {
     S.current = id; S.layers[S.layer].current = id;
     if (S.tool === "eraser" || S.tool === "turn") setTool("brush");
     document.querySelectorAll(".lab").forEach(r => r.classList.toggle("current", +r.dataset.id === id));
+    updateFuseUI();
   }
   // the names MeshTailor knows (its fit core's garment patterns and accessory kinds; keep the two lists the same): a label
   // typed here names the piece's file, and MeshTailor fits a labelled piece with no questions (anything else it asks about).
@@ -2318,7 +2320,7 @@ const ModelIO = (() => {
       if (l.id === 0) dot.style.borderStyle = "dashed";
       const name = document.createElement("input"); name.className = "name"; name.value = l.name; name.id = "lab-name-" + l.id; name.setAttribute("aria-label", "Label name");
       if (l.id === 0 || l.id === REMOVE) { name.readOnly = true; name.tabIndex = -1; }
-      else name.addEventListener("change", () => { l.name = name.value.trim() || l.name; name.value = l.name; S.dirty = true; updateSaveStatus(); scheduleDraft(); });
+      else name.addEventListener("change", () => { l.name = name.value.trim() || l.name; name.value = l.name; updateFuseUI(); S.dirty = true; updateSaveStatus(); scheduleDraft(); });
       if (l.id !== 0 && l.id !== REMOVE && isCut && !S.noLabelSuggest) { name.setAttribute("list", "labelNames"); name.placeholder = "Type or pick: Tunic, Belt, Boots…"; name.autocomplete = "off";
         name.addEventListener("focus", () => { if (/^Piece \d+$/.test(name.value)) name.select(); }); }
       const count = document.createElement("span"); count.className = "count"; count.dataset.count = l.id;
@@ -2350,8 +2352,32 @@ const ModelIO = (() => {
       box.appendChild(row);
     });
     $("addLabel").disabled = isCut ? S.labelList.filter(l => l.id !== REMOVE).length >= MAX_LABELS : S.labelList.length >= 15;
+    updateFuseUI();
     updateCountsUI();
   }
+  // Fuse (Joel 2 Dec: "press the fuse button in meshshears to fuse the shoulderpad to the strap"): the selected label's
+  // cloth becomes part of another label, so the two leave as one piece, joined where they touch (Tobb's strap goes under
+  // his shoulder pad and was cut into halves there). One undo step; the emptied label stays in the list until removed.
+  // Flag S.noFuse: the button does nothing
+  function updateFuseUI() {
+    const row = $("fuseRow"); if (!row) return; const isCut = S.layer === "cut", src = S.labelList.find(l => l.id === S.current);
+    const can = isCut && src && src.id !== REMOVE; row.hidden = !isCut;
+    const sel = $("fuseInto"), keep = sel.value; sel.textContent = "";
+    for (const l of S.labelList) { if (!src || l.id === src.id || l.id === REMOVE) continue; const o = document.createElement("option"); o.value = String(l.id); o.textContent = l.name; sel.appendChild(o); }
+    if ([...sel.options].some(o => o.value === keep)) sel.value = keep;
+    $("fuseText").textContent = src && can ? "Fuse " + src.name + " into" : "Fuse the selected label into";
+    sel.disabled = $("fuse").disabled = !can || !sel.options.length;
+  }
+  function fuseLabels(srcId, dstId) {
+    if (S.noFuse || S.layer !== "cut" || srcId === dstId || srcId === REMOVE || dstId === REMOVE) return 0;
+    const L = S.layers[S.layer], faces = []; for (let f = 0; f < L.labels.length; f++) if (L.labels[f] === srcId) faces.push(f);
+    const src = S.labelList.find(l => l.id === srcId), dst = S.labelList.find(l => l.id === dstId); if (!src || !dst) return 0;
+    if (!faces.length) { toast(src.name + " has no cloth painted, so there is nothing to fuse.", 2500); return 0; }
+    applyBatch(faces, new Uint8Array(faces.length).fill(dstId)); selectLabel(dstId);
+    toast("Fused " + src.name + " into " + dst.name + " (" + faces.length.toLocaleString("en-US") + " faces): they leave as one piece. Undo takes it back.", 3500);
+    return faces.length;
+  }
+  $("fuse").addEventListener("click", () => { const dst = +$("fuseInto").value; if (dst) fuseLabels(S.current, dst); });
   $("addLabel").addEventListener("click", () => {
     if (S.layer === "colour") {
       const ent = addColourSwatch(); if (!ent) return;
@@ -2695,7 +2721,7 @@ const ModelIO = (() => {
     onChange: () => { if (!S.fig) return; S.dirty = true; updateSaveStatus(); scheduleDraft(); }, render: () => requestRender(),
   }) : null;
   // hooks for the checks (test/pin_checks.js)
-  window.__meshshears = { S, pinNotes: () => pinNotes, paintData, applyPaintData, setTool: t => setTool(t), buildExportFiles: () => buildExportFiles(),
+  window.__meshshears = { S, fuseLabels: (a, b) => fuseLabels(a, b), pinNotes: () => pinNotes, paintData, applyPaintData, setTool: t => setTool(t), buildExportFiles: () => buildExportFiles(),
     faceAtClient: (cx, cy) => { ensurePick(); const p = bufXY({ clientX: cx, clientY: cy }); return faceAt(p.x, p.y); } };
   // the ticked pairs' shared points, by label name, for the export (page space; the export moves them to the model's)
   function exportJoins() {

@@ -47,6 +47,8 @@ the photos.
 And a clone brush, for when part of a texture looks wrong: Alt-click a good area, paint over the bad one, and it
 copies the look across, colours and all.
 
+**Fuse:** to make two labels one piece, select the label, pick the other in the Fuse box under the labels and press Fuse. Its cloth becomes part of that label, so they export as one piece, joined where they touch (a strap cut in two under a shoulder pad, fused with the pad, leaves as one). Undo takes it back.
+
 **Keep joined:** pieces that touch, like a bag and its strap, are listed in the Keep joined card. Tick a pair and the
 export carries the points they share (in each piece's file and in a `.joins.json`), so they arrive in
 [MeshTailor](https://github.com/khelevaster-ship-it/meshtailor) already joined where they meet. Parts of one label that
@@ -111,6 +113,7 @@ on drops a pin. Right drag, the wheel, two fingers and every key work as always.
 - `data/TOBB/` is the test model (File → Load the test model): Tobb, a villager from our game, already painted into his pieces. It opens on the website or with `start.py`; a page opened straight from disk can't read its files.
 - `test/label_checks.js` checks the label name suggestions (`node test/label_checks.js`, 3 checks; breaks `labelsuggest`, `labelfocus`).
 - `test/phone_guide_checks.js` checks How it works on a phone: it fits, scrolls and closes (`node test/phone_guide_checks.js`, 3 checks; breaks `guidescroll`, `guideclose`).
+- `test/fuse_checks.js` checks Fuse: Tobb's shoulder pelt fused into his strap leaves as one strap piece, and Undo takes it back (`node test/fuse_checks.js`, 4 checks; break `nofuse`).
 - `test/test_model_checks.js` checks the test model: "Load the test model" opens Tobb painted into his pieces (`node test/test_model_checks.js`, 3 checks; breaks `testbutton`, `testpaint`).
 - `test/pin_checks.js` checks the pin notes and that every control still works with them on (`node test/pin_checks.js`,
   needs Playwright with Chromium); each check is proven by breaking its feature (`BREAK=<name>`).
