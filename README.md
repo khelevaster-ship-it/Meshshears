@@ -13,7 +13,9 @@
 them back on a body: pick a garment up, drape it with real cloth, pin it, tighten it and export the dressed model.
 Open a MeshShears export there as it is.
 
-<!-- a short screen recording goes here: ![Painting a tunic and boots, then exporting them](docs/demo.gif) -->
+<p align="center"><a href="https://khelevaster-ship-it.github.io/MeshTailor/docs/video/meshshears_meshtailor_workflow.mp4"><img src="docs/img/video_poster.jpg" width="800" alt="Video, 80 seconds: from one fused Meshy model to game-ready clothes, recorded from the live MeshShears and MeshTailor sites. Click to watch."></a></p>
+
+<p align="center"><sub>80 seconds, one real run on Tobb: cut apart by paint here, then fused, clothed, fitted and exported in MeshTailor. <a href="https://khelevaster-ship-it.github.io/MeshTailor/docs/video/meshshears_meshtailor_workflow.mp4">Watch the video</a>.</sub></p>
 
 I kept getting character models where the clothes, the body and the props were all fused into one mesh. Splitting
 them in Blender meant selecting thousands of faces by hand, so I made this instead. You paint each part a colour,
