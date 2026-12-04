@@ -38,8 +38,8 @@ a zip with each piece as its own `.glb`, still at the right size, the right way 
 **Label names:** each label's name box suggests names as you type, with a list you can scroll: Tunic, Shirt, Dress,
 Toga, Belt, Footwear, Strap, Pelt, Knife, Pouch and the rest. These are the names
 [MeshTailor](https://github.com/khelevaster-ship-it/meshtailor) knows. A piece labelled with one is fitted there with no
-questions. Any other name still works, and MeshTailor asks what that piece is. Tunic, Dress and Toga each have a built-in pattern there
-(Tobb's tunic, Mara's dress, the toga): MeshTailor's **Clothe** offers the one your figure's garment is labelled with first.
+questions. Any other name still works, and MeshTailor asks what that piece is. Tunic, Dress, Robe and Toga each have a built-in pattern there
+(Tobb's tunic, Mara's dress, the long robe with bell sleeves, the toga): MeshTailor's **Clothe** offers the one your figure's garment is labelled with first, and a piece labelled Robe is made from the robe pattern.
 
 There's also a piece finder. It takes photos of your model from 40 angles, works out where the outlines are, and
 splits the model into pieces for you, so Fill can grab a whole sleeve or boot in one click. It runs in the background
