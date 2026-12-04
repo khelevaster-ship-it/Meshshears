@@ -114,7 +114,9 @@ on drops a pin. Right drag, the wheel, two fingers and every key work as always.
 - `finder/` holds the piece finder: `finder_core.js` and the outline model it runs (`model/`).
 - `pin_notes.js` is the pin notes (the same file as in MeshTailor).
 - `data/TOBB/` is the test model (File → Load the test model): Tobb, a villager from our game, already painted into his pieces. It opens on the website or with `start.py`; a page opened straight from disk can't read its files.
-- `test/label_checks.js` checks the label name suggestions (`node test/label_checks.js`, 3 checks; breaks `labelsuggest`, `labelfocus`).
+- `labels.js` is the label list the three tools share (its home is MeshTailor; `test/shared_checks.js` checks it is the pinned one, break `shareddrift`).
+- `test/label_checks.js` checks the label name suggestions, MeshGrip's held items and Handle among them (`node test/label_checks.js`, 4 checks; breaks `labelsuggest`, `labelfocus`, `heldlabels`).
+- `test/join_checks.js` checks Keep joined, and that a Handle painted on a Sword is always kept joined to it (`node test/join_checks.js`, 6 checks; breaks `joinfind`, `joinsave`, `joinsplit`, `handlejoin`).
 - `test/phone_guide_checks.js` checks How it works on a phone: it fits, scrolls and closes (`node test/phone_guide_checks.js`, 3 checks; breaks `guidescroll`, `guideclose`).
 - `test/fuse_checks.js` checks Fuse: Tobb's shoulder pelt fused into his strap leaves as one strap piece, and Undo takes it back (`node test/fuse_checks.js`, 4 checks; break `nofuse`).
 - `test/test_model_checks.js` checks the test model: "Load the test model" opens Tobb painted into his pieces (`node test/test_model_checks.js`, 3 checks; breaks `testbutton`, `testpaint`).

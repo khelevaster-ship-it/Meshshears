@@ -11,6 +11,8 @@ const BREAKS = {
   joinsave: ["index.html", "S.joins = Array.isArray(d.joins) ?", "S.joins = false ?"],
   // two boots stay one piece
   joinsplit: ["index.html", "const isl = opts.noSplit ? [faces] : CutCore.splitIslands(pos, faces);", "const isl = [faces];"],
+  // a Handle touching its Sword is kept joined only when ticked, as for any other pair
+  handlejoin: ["index.html", "const handlePair = (a, b) => !S.noHandleJoin &&", "const handlePair = (a, b) => false &&"],
 };
 let fails = 0; function check(name, ok, info) { if (!ok) fails++; console.log((ok ? "PASS " : "FAIL ") + name + (info ? "  " + info : "")); }
 (async () => {
@@ -44,6 +46,19 @@ let fails = 0; function check(name, ok, info) { if (!ok) fails++; console.log((o
   const ex = await pg.evaluate(async () => { const S = window.__meshshears.S, L = S.layers.cut; L.labels.fill(1);
     try { const out = await window.__meshshears.buildExportFiles(); return out.names; } catch (e) { return "error " + e.message; } });
   check("joinsplit: the export makes a separate piece of each part of a label that does not touch", Array.isArray(ex) && ex.length === 2 && ex.every(n => / [12] \(32\)$/.test(n)), JSON.stringify(ex));
+  // a Handle painted on a Sword is always kept joined to it, ticked or not (labels.js: MeshGrip gets the two as one item and
+  // knows where the hand goes); its tick box is shown ticked and fixed; a Belt touching nothing gets no join
+  const hj = await pg.evaluate(async () => { const M = window.__meshshears, S = M.S, L = S.layers.cut;
+    const set = (id, name) => { let e = L.list.find(l => l.id === id); if (!e) { e = { id, name, color: "#888888" }; L.list.push(e); } e.name = name; };
+    set(1, "Sword"); set(2, "Handle"); set(3, "Belt"); S.joins = [];
+    for (let f = 0; f < 64; f++) L.labels[f] = f < 16 ? 1 : f < 32 ? 2 : 3;
+    const out = await M.buildExportFiles(), jf = out.files.find(f => /\.joins\.json$/.test(f.name)), j = jf ? JSON.parse(new TextDecoder().decode(jf.data)) : null;
+    document.getElementById("joinOpts").open = true; document.getElementById("joinLook").click();
+    const rows = Array.from(document.querySelectorAll("#joinList .joinRow")).map(r => ({ text: r.textContent.trim(), on: r.querySelector("input").checked, fixed: r.querySelector("input").disabled }));
+    return { pairs: j ? j.joins.map(x => x.a + "+" + x.b) : [], rows }; });
+  const hrow = hj.rows.find(r => /Sword/.test(r.text) && /Handle/.test(r.text));
+  check("handlejoin: a Handle painted on a Sword is kept joined to it with nothing ticked, and its box shows ticked and fixed", hj.pairs.length === 1 && /Sword/.test(hj.pairs[0]) && /Handle/.test(hj.pairs[0]) && !!hrow && hrow.on && hrow.fixed,
+    JSON.stringify(hj));
   check("noerrors: no page errors", errs.filter(e => !/figures\.json|ServiceWorker/.test(e)).length === 0, errs.slice(0, 2).join(" | "));
   await browser.close();
   console.log(fails ? fails + " join checks FAILED" : "all join checks pass"); process.exit(fails ? 1 : 0);

@@ -414,6 +414,7 @@ input[type="range"] { width: 100%; accent-color: var(--accent); }
 <script src="vendor/DRACOLoader.js"></script>
 <script src="finder/finder_core.js"></script>
 <script src="finder/model/model_info.js"></script>
+<script src="labels.js"></script>
 <script src="pin_notes.js"></script>
 
 <script>
@@ -2311,17 +2312,13 @@ const ModelIO = (() => {
     document.querySelectorAll(".lab").forEach(r => r.classList.toggle("current", +r.dataset.id === id));
     updateFuseUI();
   }
-  // the names MeshTailor knows (its fit core's garment patterns and accessory kinds; keep the two lists the same): a label
-  // typed here names the piece's file, and MeshTailor fits a labelled piece with no questions (anything else it asks about).
-  // Each label name box suggests these as you type and opens a scrollable list (break labelsuggest: a plain text box)
-  const KNOWN_LABELS = [
-    ["Tunic", "garment"], ["Shirt", "garment"], ["Dress", "garment"], ["Robe", "garment"], ["Gown", "garment"], ["Smock", "garment"], ["Tabard", "garment"], ["Blouse", "garment"], ["Toga", "garment, one shoulder"],
-    ["Pants", "garment, no pattern yet"], ["Trousers", "garment, no pattern yet"], ["Skirt", "garment, no pattern yet"],
-    ["Belt", "belt"], ["Sash", "belt"], ["Girdle", "belt"],
-    ["Footwear", "boots, shoes"], ["Boots", "boots, shoes"], ["Shoes", "boots, shoes"], ["Sandals", "boots, shoes"], ["Leg wraps", "boots, shoes"],
-    ["Strap", "strap"], ["Baldric", "strap"], ["Pelt", "pelt, cape"], ["Cape", "pelt, cape"], ["Mantle", "pelt, cape"], ["Cloak", "pelt, cape"],
-    ["Knife", "rigid gear"], ["Sheath", "rigid gear"], ["Pouch", "rigid gear"], ["Bag", "rigid gear"], ["Buckle", "rigid gear"], ["Beads", "rigid gear"],
-  ];
+  // the names the three tools share (labels.js, the same file in MeshTailor and MeshGrip): what MeshTailor fits (its garment
+  // patterns and accessory kinds), what MeshGrip puts in a hand (Sword, Cup...) and Handle, the part of a held item a hand
+  // closes on. A label typed here names the piece's file, and the next tool takes a labelled piece with no questions.
+  // Each label name box suggests these as you type and opens a scrollable list (break labelsuggest: a plain text box;
+  // break heldlabels: the worn names only, as before)
+  const LB = window.MeshLabels;
+  const KNOWN_LABELS = LB.worn.concat(S.noHeldLabels ? [] : LB.held.map(([v, g]) => [v, "held item: " + g + " grip, for MeshGrip"]).concat([[LB.handle.name, "the part of a held item a hand closes on"]]));
   { const dl = document.createElement("datalist"); dl.id = "labelNames";
     for (const [v, k] of KNOWN_LABELS) { const o = document.createElement("option"); o.value = v; o.label = k; dl.appendChild(o); } document.body.appendChild(dl); }
   function buildLabelsUI() {
@@ -2739,14 +2736,18 @@ const ModelIO = (() => {
     const P = S.clothGeo.attributes.position.array, cut = S.layers.cut;
     return CutCore.findJoins(P, cut.labels, l => CutCore.isKept(l, S.fig.unpainted));
   }
-  const joinTicked = (a, b) => S.joins.some(j => j[0] === a && j[1] === b);
+  // (a Handle touching a held item (labels.js) is always kept joined to it, so MeshGrip gets the two as one item and knows
+  // where the hand goes; break handlejoin: only when ticked, as for any other pair)
+  const labelName = id => { const e = S.layers.cut.list.find(l => l.id === id); return e ? e.name : "Unlabelled"; };
+  const handlePair = (a, b) => !S.noHandleJoin && ((LB.isHandle(labelName(a)) && !!LB.heldByName(labelName(b))) || (LB.isHandle(labelName(b)) && !!LB.heldByName(labelName(a))));
+  const joinTicked = (a, b) => handlePair(a, b) || S.joins.some(j => j[0] === a && j[1] === b);
   function buildJoinsUI() {
     const box = $("joinList"); box.textContent = "";
     const pairs = touchingPairs(), list = S.layers.cut.list, nm = id => { const e = list.find(l => l.id === id); return e ? e.name : "Unlabelled"; };
     if (!pairs.length) { const d = document.createElement("div"); d.className = "sub"; d.textContent = "No kept pieces touch."; box.appendChild(d); return; }
     for (const pr of pairs) {
       const row = document.createElement("label"), cb = document.createElement("input"); row.className = "switch joinRow";
-      cb.type = "checkbox"; cb.checked = joinTicked(pr.a, pr.b);
+      cb.type = "checkbox"; cb.checked = joinTicked(pr.a, pr.b); if (handlePair(pr.a, pr.b)) { cb.disabled = true; row.title = "A handle is always kept joined to its item."; }
       cb.addEventListener("change", () => { S.joins = S.joins.filter(j => !(j[0] === pr.a && j[1] === pr.b)); if (cb.checked) S.joins.push([pr.a, pr.b]); S.dirty = true; updateSaveStatus(); scheduleDraft(); });
       row.appendChild(cb); row.appendChild(document.createTextNode(" " + nm(pr.a) + " + " + nm(pr.b) + " (" + (pr.pts.length / 3) + " points)")); box.appendChild(row);
     }
@@ -2778,7 +2779,6 @@ const ModelIO = (() => {
     faceAtClient: (cx, cy) => { ensurePick(); const p = bufXY({ clientX: cx, clientY: cy }); return faceAt(p.x, p.y); } };
   // the ticked pairs' shared points, by label name, for the export (page space; the export moves them to the model's)
   function exportJoins() {
-    if (!S.joins.length) return [];
     const list = S.layers.cut.list, nm = id => { const e = list.find(l => l.id === id); return e ? e.name : "Unlabelled"; };
     return touchingPairs().filter(pr => joinTicked(pr.a, pr.b)).map(pr => ({ a: nm(pr.a), b: nm(pr.b), pts: pr.pts }));
   }

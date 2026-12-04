@@ -1,6 +1,7 @@
 // Label names (page, Chromium, opened from disk): each label's name box suggests the names MeshTailor knows as you type,
 // with a scrollable list, and a new label is ready to type into.   node test/label_checks.js   BREAK=<name>: each must fail.
 //   labelsuggest: the name box is a plain text box (no suggestions)   labelfocus: a new label is not ready to type into
+//   heldlabels: the held items (labels.js: Sword, Cup...) and Handle are not offered
 "use strict";
 const fs = require("fs"), path = require("path"), os = require("os");
 const { chromium } = require("playwright");
@@ -8,6 +9,8 @@ const DIR = path.join(__dirname, ".."), B = process.env.BREAK || "";
 const BREAKS = {
   labelsuggest: ["index.html", "isCut && !S.noLabelSuggest) {", "false) {"],
   labelfocus: ["index.html", "if (inp) { inp.focus(); inp.select(); }", "if (inp) {}"],
+  // the held items and Handle are not offered (the worn names only, as before the shared labels)
+  heldlabels: ["index.html", "S.noHeldLabels ? [] :", "true ? [] :"],
 };
 let fails = 0; function check(name, ok, info) { if (!ok) fails++; console.log((ok ? "PASS " : "FAIL ") + name + (info ? "  " + info : "")); }
 // a plain test model: a tall box and a wider short box round its middle
@@ -35,6 +38,11 @@ const MESHTAILOR = ["Tunic", "Shirt", "Dress", "Toga", "Belt", "Sash", "Footwear
   const missing = MESHTAILOR.filter(n => !r.opts.includes(n));
   check("suggest: every label name box suggests every name MeshTailor knows (a scrollable list that narrows as you type)", r.list === "labelNames" && missing.length === 0 && r.opts.length >= 20,
     r.opts.length + " names offered" + (missing.length ? ", missing " + missing.join(", ") : ""));
+  // 1b. MeshGrip's held items and Handle are offered too, each saying it is for MeshGrip (labels.js, shared by the three tools)
+  { const held = ["Sword", "Dagger", "Axe", "Spear", "Staff", "Cup", "Torch", "Handle"], miss = held.filter(n => !r.opts.includes(n));
+    const hint = await pg.evaluate(() => { const o = Array.from(document.getElementById("labelNames").options); return { sword: (o.find(x => x.value === "Sword") || {}).label, handle: (o.find(x => x.value === "Handle") || {}).label }; });
+    check("heldlabels: the name boxes also suggest MeshGrip's held items and Handle, each saying what it is", miss.length === 0 && /held item: sword grip, for MeshGrip/.test(hint.sword || "") && /hand closes on/.test(hint.handle || ""),
+      (miss.length ? "missing " + miss.join(", ") + "; " : "") + JSON.stringify(hint)); }
   // 2. a name typed is kept as the label's name (what names the piece's file)
   if (!r.focused) await pg.click("#lab-name-" + (await pg.evaluate(() => Math.max(...window.__meshshears.S.labelList.filter(l => l.id < 15).map(l => l.id)))));
   const id = await pg.evaluate(() => document.activeElement.id); await pg.keyboard.press("Control+A");
