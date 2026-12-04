@@ -101,6 +101,11 @@ svg { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; s
 /* (on a phone the box is taller than the view: it scrolls inside itself, with its close button always in reach) */
 #guide { position: absolute; right: 16px; top: 16px; width: min(360px, calc(100% - 32px)); max-height: calc(100% - 32px); overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; background: var(--card); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 12px 32px rgba(16,24,40,.22); padding: 16px 18px; z-index: 8; box-sizing: border-box; }
 #guideX { position: sticky; top: 0; float: right; margin: -6px -8px 0 8px; width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--line); background: var(--card); color: var(--fg); font-size: 18px; line-height: 1; cursor: pointer; z-index: 1; }
+#missingTex { position: absolute; left: 50%; top: 16px; transform: translateX(-50%); width: min(420px, calc(100% - 32px)); max-height: calc(100% - 32px); overflow-y: auto; background: var(--card); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 12px 32px rgba(16,24,40,.22); padding: 16px 18px; z-index: 9; box-sizing: border-box; }
+#missingTex h2 { font-size: 15px; text-transform: none; letter-spacing: 0; color: var(--fg); }
+#missingTex p { margin: 8px 0; line-height: 1.45; }
+#missingTex ul { margin: 6px 0 12px; padding-left: 20px; font-weight: 600; word-break: break-all; }
+#missingTex .dlgbtns { display: flex; gap: 8px; flex-wrap: wrap; }
 #guide h2 { font-size: 15px; text-transform: none; letter-spacing: 0; color: var(--fg); }
 #guide ol { margin: 10px 0 14px; padding-left: 20px; display: flex; flex-direction: column; gap: 8px; line-height: 1.45; }
 
@@ -253,6 +258,15 @@ input[type="range"] { width: 100%; accent-color: var(--accent); }
       </div>
     </div>
     <div id="dropzone" hidden><div>Drop to open</div></div>
+    <div id="missingTex" class="dlg" role="alertdialog" aria-labelledby="missingTitle" hidden>
+      <h2 id="missingTitle">Some of this model's files are missing</h2>
+      <p id="missingText"></p>
+      <ul id="missingList"></ul>
+      <div class="dlgbtns">
+        <button id="missingAdd" class="primary">Add the files</button>
+        <button id="missingSkip" class="ghost">Open anyway</button>
+      </div>
+    </div>
     <div id="guide" role="dialog" aria-labelledby="guideTitle" hidden>
       <button id="guideX" aria-label="Close" title="Close">✕</button>
       <h2 id="guideTitle">How it works</h2>
@@ -712,20 +726,28 @@ const ModelIO = (() => {
   }
   // Files dropped together: the model plus the textures, .bin and .mtl it names.
   function urlMap(files) {
-    const map = {}, urls = [];
+    const map = {}, urls = [], missing = new Map();
     for (const f of files) { const u = URL.createObjectURL(f); urls.push(u); map[baseName(f.name).toLowerCase()] = u; }
     const mgr = new THREE.LoadingManager();
     mgr.setURLModifier(url => {
       if (/^(blob:|data:)/.test(url)) return url;
-      const k = baseName(decodeURIComponent(url)).toLowerCase();
+      let nm = url; try { nm = decodeURIComponent(url); } catch (e) {}
+      nm = baseName(nm); const k = nm.toLowerCase();
+      // a file the model names that was not dropped with it: remember its name, so the page can ask for it
+      if (!map[k] && nm) missing.set(k, nm);
       return map[k] || url;
     });
-    return { map, mgr, release: () => urls.forEach(u => URL.revokeObjectURL(u)) };
+    return { map, mgr, missing, release: () => urls.forEach(u => URL.revokeObjectURL(u)) };
   }
   async function parseFile(main, files) {
     const name = main.name, ext = name.split(".").pop().toLowerCase();
     const um = urlMap(files);
-    try {
+    try { const r = await parseWith(main, ext, files, um); r.missing = [...um.missing.values()]; return r; }
+    catch (e) { if (um.missing.size && e && typeof e === "object") e.missing = [...um.missing.values()]; throw e; }
+    finally { setTimeout(um.release, 60000); }
+  }
+  async function parseWith(main, ext, files, um) {
+    {
       if (ext === "glb" || ext === "gltf") {
         if (!THREE.GLTFLoader) throw new Error("The glTF reader did not load.");
         const loader = new THREE.GLTFLoader(um.mgr);
@@ -740,6 +762,7 @@ const ModelIO = (() => {
         const text = await main.text();
         const loader = new THREE.OBJLoader(um.mgr);
         const mtlName = (text.match(/^mtllib\s+(.+)$/m) || [])[1];
+        if (mtlName && !um.map[baseName(mtlName.trim()).toLowerCase()]) um.missing.set(baseName(mtlName.trim()).toLowerCase(), baseName(mtlName.trim()));
         if (mtlName && THREE.MTLLoader && um.map[baseName(mtlName.trim()).toLowerCase()]) {
           const mtl = await new Promise((res, rej) => new THREE.MTLLoader(um.mgr).load(baseName(mtlName.trim()), res, undefined, rej)).catch(() => null);
           if (mtl) { mtl.preload(); loader.setMaterials(mtl); await waitTextures(mtl); }
@@ -762,7 +785,7 @@ const ModelIO = (() => {
         return { root: new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: col === null ? 0xffffff : col })), vFlip: true };
       }
       throw new Error("Only .glb, .gltf, .obj, .fbx, .stl and .ply models can be opened.");
-    } finally { setTimeout(um.release, 60000); }
+    }
   }
   function usesDraco(data) {
     if (typeof data === "string") return data.indexOf("KHR_draco_mesh_compression") >= 0;
@@ -907,8 +930,10 @@ const ModelIO = (() => {
     files = [...files];
     const main = files.find(f => MODEL_EXT.test(f.name));
     if (!main) throw new Error("Drop a .glb, .gltf, .obj, .fbx, .stl or .ply file (with its textures, if they are separate files). From .usdz or .blend, export a .glb first.");
-    const { root, vFlip } = await parseFile(main, files);
-    return build(root, vFlip, main.name.replace(/\.[^.]+$/, ""));
+    const { root, vFlip, missing } = await parseFile(main, files);
+    const m = await build(root, vFlip, main.name.replace(/\.[^.]+$/, ""));
+    m.missing = missing || [];
+    return m;
   }
 
   // Keep joined points, page space to the model's own (as the pieces are moved), at most 3,000 a pair, to 0.01 mm
@@ -2626,6 +2651,23 @@ const ModelIO = (() => {
     const o = document.createElement("option"); o.value = entry.id; o.textContent = entry.name; grp.appendChild(o);
     sel.value = entry.id; sel.hidden = false;
   }
+  // A model that names picture files that were not dropped with it: say which, and let the person add them before painting.
+  // Resolves to the files added, or null to go on without them.
+  function askMissing(names, cannotOpen) {
+    return new Promise(res => {
+      const box = $("missingTex"), list = $("missingList");
+      $("missingText").textContent = cannotOpen ? "This model cannot open without these files. Add them, choosing them together with the model if you like." : "This model asks for these files, which were not added. Without them it opens grey, and painting colours will not match. Add them now, before you paint:";
+      list.textContent = ""; names.forEach(n => { const li = document.createElement("li"); li.textContent = n; list.appendChild(li); });
+      $("missingSkip").textContent = cannotOpen ? "Cancel" : "Open anyway";
+      const inp = document.createElement("input"); inp.type = "file"; inp.multiple = true;
+      const done = v => { box.hidden = true; $("missingAdd").onclick = $("missingSkip").onclick = null; res(v); };
+      inp.addEventListener("change", () => { const f = [...inp.files]; if (f.length) done(f); });
+      $("missingAdd").onclick = () => inp.click();
+      $("missingSkip").onclick = () => done(null);
+      box.hidden = false;
+    });
+  }
+  const mergeFiles = (have, add) => have.filter(f => !add.some(a => a.name.toLowerCase() === f.name.toLowerCase())).concat(add);
   async function openModelFiles(files) {
     files = [...files];
     const piecesFiles = files.filter(f => /\.pieces\.json$/i.test(f.name));
@@ -2635,7 +2677,17 @@ const ModelIO = (() => {
       showLoading("Opening " + rest.find(f => ModelIO.MODEL_EXT.test(f.name)).name + "…");
       let m;
       try { m = await ModelIO.open(rest); }
-      catch (e) { if (S.fig) hideLoading(); else showEmpty(); toast((e && e.message) || "That model could not be opened."); return false; }
+      catch (e) {
+        if (e && e.missing && e.missing.length) {
+          hideLoading(); const more = await askMissing(e.missing, true);
+          if (more) return openModelFiles(mergeFiles(files, more));
+        }
+        if (S.fig) hideLoading(); else showEmpty(); toast((e && e.message) || "That model could not be opened."); return false; }
+      if (m.missing && m.missing.length) {
+        hideLoading(); const more = await askMissing(m.missing, false);
+        if (more) return openModelFiles(mergeFiles(files, more));
+        showLoading("Opening " + m.fig.name + "…");
+      }
       const old = S.localModels.findIndex(x => x.id === m.fig.id);
       const entry = { id: m.fig.id, name: m.fig.name, local: true, model: m };
       keepModel(entry, rest);

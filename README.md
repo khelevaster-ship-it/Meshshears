@@ -93,6 +93,7 @@ on drops a pin. Right drag, the wheel, two fingers and every key work as always.
 
 - Textures that sit in separate files (an `.obj`'s `.mtl`, a `.gltf`'s `.bin`, image files) need to be opened or
   dropped together with the model.
+  If a file the model names is missing, MeshShears lists it when the model opens and lets you add it before you paint.
 - Draco-compressed `.glb` files open. Meshopt and KTX2 compression don't yet.
 - A model far from person size (one made in centimetres, say) is scaled to 1.75 m while you paint so the brush sizes
   make sense. The export puts it back.
