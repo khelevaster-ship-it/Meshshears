@@ -201,11 +201,11 @@ input[type="range"] { width: 100%; accent-color: var(--accent); }
 .nomodel #faceTotal, .nomodel #faceWord, .nomodel #help { visibility: hidden; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
+<link rel="stylesheet" href="suite.css">
 
 <div id="app">
   <header id="bar">
     <div class="brand"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3l6 9-6 9M13 6h7M13 12h7M13 18h7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>MeshShears</span></div>
-    <a class="sister" href="https://github.com/khelevaster-ship-it/meshtailor" target="_blank" rel="noopener" title="Next step: fit the cut pieces back onto a body with MeshTailor">Fit them: MeshTailor ↗</a>
     <a class="sister" href="https://khelevaster-ship-it.github.io/MeshTailor/docs/video/meshshears_meshtailor_workflow.mp4" target="_blank" rel="noopener" title="An 80-second video of one real run on Tobb in MeshShears and MeshTailor">▶ Video</a>
     <div class="figpick">
       <select id="figure" aria-label="Model"></select>
@@ -415,6 +415,8 @@ input[type="range"] { width: 100%; accent-color: var(--accent); }
 <script src="finder/finder_core.js"></script>
 <script src="finder/model/model_info.js"></script>
 <script src="pin_notes.js"></script>
+<script src="suite.js"></script>
+<script>Suite.mount({ tool: "meshshears" }); /* the bar with the five tools */</script>
 
 <script>
 "use strict";
