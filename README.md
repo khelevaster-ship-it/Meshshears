@@ -35,6 +35,9 @@ You open a model (`.glb`, `.gltf`, `.obj`, `.fbx`, `.stl` or `.ply`) and paint o
 piece. Fill follows colour edges and folds, so a shirt usually takes a click or two. When you're done, export gives you
 a zip with each piece as its own `.glb`, still at the right size, the right way up, with its texture.
 
+**Send to MeshTailor** passes the pieces on to be dressed on a body. The next tool opens in its own tab with the work in it. Nothing is uploaded: the file waits in your browser. Opened from disk, **Send to** saves the zip instead, and you drop it on the next tool. The export zip carries the same
+`pipeline.json`, which names the pieces and the paint for the tools after.
+
 **Label names:** each label's name box suggests names as you type, with a list you can scroll: Tunic, Shirt, Dress,
 Toga, Belt, Footwear, Strap, Pelt, Knife, Pouch and the rest. These are the names
 [MeshTailor](https://github.com/khelevaster-ship-it/meshtailor) knows. A piece labelled with one is fitted there with no
@@ -117,6 +120,7 @@ on drops a pin. Right drag, the wheel, two fingers and every key work as always.
 - `data/TOBB/` is the test model (File → Load the test model): Tobb, a villager from our game, already painted into his pieces. It opens on the website or with `start.py`; a page opened straight from disk can't read its files.
 - `test/label_checks.js` checks the label name suggestions (`node test/label_checks.js`, 3 checks; breaks `labelsuggest`, `labelfocus`).
 - `test/bar_page_checks.js` checks the bar with the five tools (`node test/bar_page_checks.js`, 15 checks; breaks `barorder`, `barphone`, `barsoon`, `barhere`, `barkeys`, `barclash`, `barcover`). It, `suite.js` and `suite.css` are the same files in the sister tools; their home is MeshTailor.
+- `test/pipeline_checks.js` checks the file for the next tool and Send to, and the files shared with the sister tools against `test/shared_pins.txt` (`node test/pipeline_checks.js`, 8 checks; breaks `shareddrift`, `nomanifest`, `sendall`, `countname`, `sendearly`). A shared file is changed only in its home repo and copied with `tools/sync_shared.py`.
 - `test/phone_guide_checks.js` checks How it works on a phone: it fits, scrolls and closes (`node test/phone_guide_checks.js`, 3 checks; breaks `guidescroll`, `guideclose`).
 - `test/fuse_checks.js` checks Fuse: Tobb's shoulder pelt fused into his strap leaves as one strap piece, and Undo takes it back (`node test/fuse_checks.js`, 4 checks; break `nofuse`).
 - `test/test_model_checks.js` checks the test model: "Load the test model" opens Tobb painted into his pieces (`node test/test_model_checks.js`, 3 checks; breaks `testbutton`, `testpaint`).
