@@ -416,6 +416,7 @@ input[type="range"] { width: 100%; accent-color: var(--accent); }
 <script src="finder/model/model_info.js"></script>
 <script src="pin_notes.js"></script>
 <script src="suite.js"></script>
+<script src="pipeline_core.js"></script>
 <script>Suite.mount({ tool: "meshshears" }); /* the bar with the five tools */</script>
 
 <script>
@@ -2859,11 +2860,23 @@ const ModelIO = (() => {
         files.push({ name: safeName(S.fig.name) + ".joins.json", data: new TextEncoder().encode(JSON.stringify({ format: "meshshears-joins", version: 1, joins: joins.map(j => ({ a: j.a, b: j.b, pts: ModelIO.joinPoints(j.pts, sc, of) })) })) }); }
       return { files, names: all.names };
   }
+  // pipeline.json: which pieces these are, for the next tools. sending: without the one-file-a-piece copies, which the file
+  // with all the pieces holds already
+  function withPipeline(r, sending) {
+    const all = r.files[0].name, files = {}; for (const f of r.files) if (!sending || f.name === all || !/\.glb$/i.test(f.name)) files[f.name] = f.data;
+    const joins = Object.keys(files).find(n => /\.joins\.json$/.test(n)), paint = Object.keys(files).find(n => /\.paint\.json$/.test(n)), out = PipelineCore.write(files, null, { step: { id: "cut", tool: "MeshShears", version: "1" }, part: "pieces", value: { path: all, list: r.names.map(n => n.replace(/ \([\d,.\s]+\)$/, "")), paint, ...(joins ? { joins } : {}) } }).files;
+    return Object.keys(out).map(name => ({ name, data: out[name] }));
+  }
+  async function piecesToSend() {
+    if (!S.fig) throw new Error("open a model first."); toast("Building the pieces…", 20000);
+    const r = await buildExportFiles(); $("toast").hidden = true; return { name: safeName(S.fig.name) + "_pieces.zip", bytes: new Uint8Array(await CutCore.zipStore(withPipeline(r, true)).arrayBuffer()) };
+  }
+  Suite.mountSend({ make: piecesToSend, say: toast, save: (b, n) => offerFile(n, new Blob([b], { type: "application/zip" })) });
   async function exportPieces() {
     if (!S.fig) return;
     toast("Building the pieces…", 20000);
     try {
-      const { files, names } = await buildExportFiles();
+      const r = await buildExportFiles(), names = r.names, files = withPipeline(r);
       $("toast").hidden = true;
       const ok = await offerFile(safeName(S.fig.name) + "_pieces.zip", CutCore.zipStore(files));
       if (ok) toast("Exported " + names.join(", ") + ". The zip holds one .glb per piece, one with all of them, and your paint file.", 8000);
@@ -3027,7 +3040,7 @@ const ModelIO = (() => {
 
   /* ---------- start ---------- */
   async function start(entry) {
-    try { await loadFigure(entry); }
+    try { await loadFigure(entry); Suite.canSend(!!S.fig); }
     catch (e) { showLoading((e && e.message) || "The model could not be opened."); }
   }
   async function boot() {
